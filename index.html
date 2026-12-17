@@ -10,10 +10,10 @@
 <style>
 body{margin:0;background:#000;overflow:hidden;font-family:Tahoma,sans-serif}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
-#f{position:fixed;left:3%;right:3%;top:28%;height:34%;border:2px solid #4ade80;border-radius:12px}
-.t{position:fixed;transform:translateX(-50%);width:max-content;max-width:120px;background:#000e;color:#4ade80;font-size:14px;padding:3px 7px;border-radius:7px;text-align:center}
-#s{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;color:#fff;background:#6d28d9cc;padding:10px;border-radius:12px;text-align:center}
-button{position:fixed;left:20px;right:20px;bottom:max(20px,env(safe-area-inset-bottom));padding:15px;font-size:18px;border:0;border-radius:14px;background:#6d28d9;color:#fff;z-index:2}
+#f{position:fixed;left:3%;right:3%;top:28%;height:34%;border:2px solid #ffffffaa;border-radius:12px}
+.t{position:fixed;width:max-content;max-width:90px;background:rgba(255,255,255,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#3b0764;font-weight:bold;font-size:12px;line-height:1.4;padding:2px 5px;border-radius:7px;text-align:center}
+#s{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;color:#fff;background:#6d28d999;padding:10px;border-radius:12px;text-align:center}
+button{position:fixed;left:20px;right:20px;bottom:max(20px,env(safe-area-inset-bottom));padding:15px;font-size:18px;border:0;border-radius:14px;background:#6d28d9cc;color:#fff;z-index:2}
 </style>
 </head>
 <body>
@@ -25,7 +25,7 @@ button{position:fixed;left:20px;right:20px;bottom:max(20px,env(safe-area-inset-b
 const $=id=>document.getElementById(id),v=$('v'),f=$('f'),s=$('s'),b=$('b'),
 c=document.createElement('canvas');
 const cache=new Map(Object.entries({
-'auto':'خودکار','intensive':'شستشوی قوی','delicate':'ظروف ظریف','eco':'کم‌مصرف','turbo':'توربو',
+'auto':'خودکار','intensive':'قوی','delicate':'ظریف','eco':'کم‌مصرف','turbo':'توربو',
 'download cycle':'دانلود برنامه','download':'دانلود','cycle':'برنامه','rinse':'آبکشی','express':'سریع',
 'machine clean':'شستشوی دستگاه','dual zone':'دو ناحیه','half load':'نیم‌بار','energy saver':'صرفه‌جویی انرژی',
 'high temp':'دمای بالا','extra dry':'خشک‌کن اضافه','delay start':'شروع با تأخیر','start':'شروع','cancel':'لغو'
@@ -65,8 +65,18 @@ function blocks(lines){
   return out.filter(o=>/[A-Za-z]{3}/.test(o.t));
 }
 
-function place(it){
-  if(it.el){it.el.style.left=it.x+'px';it.el.style.top=it.y+'px';}
+function layout(){
+  const done=[];
+  items.forEach(i=>{
+    if(!i.el) return;
+    const w=i.el.offsetWidth,h=i.el.offsetHeight;
+    const l=Math.max(4,Math.min(i.x-w/2,innerWidth-w-4));
+    let t=i.y;
+    while(done.some(d=>l<d.r+3 && l+w+3>d.l && t<d.b+3 && t+h+3>d.t)) t+=3;
+    i.el.style.left=l+'px';
+    i.el.style.top=t+'px';
+    done.push({l,r:l+w,t,b:t+h});
+  });
 }
 
 async function show(it,en){
@@ -75,7 +85,7 @@ async function show(it,en){
   if(!/[\u0600-\u06FF]/.test(fa)||!items.includes(it)) return;
   if(!it.el){it.el=document.createElement('div');it.el.className='t';document.body.appendChild(it.el);}
   it.el.textContent=fa;
-  place(it);
+  layout();
 }
 
 async function loop(){
@@ -91,21 +101,22 @@ async function loop(){
     if(!hold){
       const now=Date.now();
       for(const p of blocks(data.lines)){
-        const x=r.left+(p.x0+p.x1)/2/k, y=r.top+p.y1/k+4, key=p.t.toLowerCase();
-        let it=items.find(i=>i.next===key && Math.hypot(i.x-x,i.y-y)<150)
-             ||items.find(i=>Math.hypot(i.x-x,i.y-y)<45);
+        const x=r.left+(p.x0+p.x1)/2/k, y=r.top+p.y1/k+3, key=p.t.toLowerCase();
+        let it=items.find(i=>i.next===key && Math.hypot(i.x-x,i.y-y)<200)
+             ||items.find(i=>Math.hypot(i.x-x,i.y-y)<30);
         if(!it){it={x,y,next:key,count:0,en:''};items.push(it);}
-        if(Math.hypot(it.x-x,it.y-y)>35){it.x=x;it.y=y;place(it);}
+        if(Math.hypot(it.x-x,it.y-y)>40){it.x=x;it.y=y;}
         it.seen=now;
         it.count=key===it.next?it.count+1:1;
         it.next=key;
-        if(key!==it.en && it.count>=(it.en?4:2)) show(it,key).catch(()=>{it.en='';});
+        if(key!==it.en && it.count>=(it.en?5:2)) show(it,key).catch(()=>{it.en='';});
       }
       items=items.filter(i=>{
-        if(now-i.seen<3500) return true;
+        if(now-i.seen<(i.el?7000:2000)) return true;
         if(i.el) i.el.remove();
         return false;
       });
+      layout();
       s.textContent='گوشی را ثابت نگه دار';
     }
   }catch(e){s.textContent='خطا؛ اینترنت را بررسی کن';}
