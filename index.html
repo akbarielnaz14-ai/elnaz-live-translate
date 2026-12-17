@@ -11,7 +11,7 @@
 body{margin:0;background:#000;overflow:hidden;font-family:Tahoma,sans-serif}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #f{position:fixed;left:3%;right:3%;top:28%;height:34%;border:2px solid #4ade80;border-radius:12px}
-.t{position:fixed;transform:translateX(-50%);width:max-content;max-width:130px;background:#000e;color:#4ade80;font-size:14px;padding:3px 7px;border-radius:7px;text-align:center;transition:left .4s,top .4s}
+.t{position:fixed;transform:translateX(-50%);width:max-content;max-width:120px;background:#000e;color:#4ade80;font-size:14px;padding:3px 7px;border-radius:7px;text-align:center}
 #s{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;color:#fff;background:#6d28d9cc;padding:10px;border-radius:12px;text-align:center}
 button{position:fixed;left:20px;right:20px;bottom:max(20px,env(safe-area-inset-bottom));padding:15px;font-size:18px;border:0;border-radius:14px;background:#6d28d9;color:#fff;z-index:2}
 </style>
@@ -23,7 +23,13 @@ button{position:fixed;left:20px;right:20px;bottom:max(20px,env(safe-area-inset-b
 <button id="b">شروع</button>
 <script>
 const $=id=>document.getElementById(id),v=$('v'),f=$('f'),s=$('s'),b=$('b'),
-c=document.createElement('canvas'),cache=new Map();
+c=document.createElement('canvas');
+const cache=new Map(Object.entries({
+'auto':'خودکار','intensive':'شستشوی قوی','delicate':'ظروف ظریف','eco':'کم‌مصرف','turbo':'توربو',
+'download cycle':'دانلود برنامه','download':'دانلود','cycle':'برنامه','rinse':'آبکشی','express':'سریع',
+'machine clean':'شستشوی دستگاه','dual zone':'دو ناحیه','half load':'نیم‌بار','energy saver':'صرفه‌جویی انرژی',
+'high temp':'دمای بالا','extra dry':'خشک‌کن اضافه','delay start':'شروع با تأخیر','start':'شروع','cancel':'لغو'
+}));
 let worker,items=[],on=false,hold=false;
 
 async function tr(t){
@@ -40,7 +46,7 @@ function blocks(lines){
     let p=null;
     l.words.forEach(w=>{
       const t=w.text.replace(/[^A-Za-z0-9:'-]/g,'');
-      if(w.confidence<65 || !(/[aeiouy]/i.test(t)&&t.length>2 || /^(\d+|on|off|of|to|in|up|no)$/i.test(t))) return;
+      if(w.confidence<70 || !(/[aeiouy]/i.test(t)&&t.length>2 || /^(\d+|on|off|of|to|in|up|no)$/i.test(t))) return;
       const q=w.bbox;
       if(p && q.x0-p.x1<(q.y1-q.y0)*0.9){
         p.t+=' '+t; p.x1=q.x1; p.y1=Math.max(p.y1,q.y1);
@@ -59,17 +65,17 @@ function blocks(lines){
   return out.filter(o=>/[A-Za-z]{3}/.test(o.t));
 }
 
+function place(it){
+  if(it.el){it.el.style.left=it.x+'px';it.el.style.top=it.y+'px';}
+}
+
 async function show(it,en){
-  const fa=await tr(en.toLowerCase());
+  it.en=en;
+  const fa=await tr(en);
   if(!/[\u0600-\u06FF]/.test(fa)||!items.includes(it)) return;
   if(!it.el){it.el=document.createElement('div');it.el.className='t';document.body.appendChild(it.el);}
   it.el.textContent=fa;
-  it.en=en;
   place(it);
-}
-
-function place(it){
-  if(it.el){it.el.style.left=it.x+'px';it.el.style.top=it.y+'px';}
 }
 
 async function loop(){
@@ -85,18 +91,18 @@ async function loop(){
     if(!hold){
       const now=Date.now();
       for(const p of blocks(data.lines)){
-        const x=r.left+(p.x0+p.x1)/2/k, y=r.top+p.y1/k+4;
-        let it=items.find(i=>Math.hypot(i.x-x,i.y-y)<50);
-        if(!it){it={x,y,next:'',en:''};items.push(it);}
-        it.x=x; it.y=y; it.seen=now; place(it);
-        const key=p.t.toLowerCase();
-        if(key!==it.en){
-          if(key===it.next) show(it,key).catch(()=>{});
-          else it.next=key;
-        }
+        const x=r.left+(p.x0+p.x1)/2/k, y=r.top+p.y1/k+4, key=p.t.toLowerCase();
+        let it=items.find(i=>i.next===key && Math.hypot(i.x-x,i.y-y)<150)
+             ||items.find(i=>Math.hypot(i.x-x,i.y-y)<45);
+        if(!it){it={x,y,next:key,count:0,en:''};items.push(it);}
+        if(Math.hypot(it.x-x,it.y-y)>35){it.x=x;it.y=y;place(it);}
+        it.seen=now;
+        it.count=key===it.next?it.count+1:1;
+        it.next=key;
+        if(key!==it.en && it.count>=(it.en?4:2)) show(it,key).catch(()=>{it.en='';});
       }
       items=items.filter(i=>{
-        if(now-i.seen<4000) return true;
+        if(now-i.seen<3500) return true;
         if(i.el) i.el.remove();
         return false;
       });
